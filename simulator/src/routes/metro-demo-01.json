@@ -1,0 +1,22 @@
+{
+  "id": "metro-demo-01",
+  "name": "Metro Demo 01",
+  "mode": "METRO",
+  "direction": "NORTE_SUR",
+  "color": "#0f766e",
+  "stops": [
+    { "id": "metro-demo-01-a", "name": "Estación Norte", "latitude": 10.512, "longitude": -66.914 },
+    {
+      "id": "metro-demo-01-b",
+      "name": "Estación Centro",
+      "latitude": 10.498,
+      "longitude": -66.905
+    },
+    { "id": "metro-demo-01-c", "name": "Estación Sur", "latitude": 10.482, "longitude": -66.895 }
+  ],
+  "path": [
+    { "latitude": 10.512, "longitude": -66.914 },
+    { "latitude": 10.498, "longitude": -66.905 },
+    { "latitude": 10.482, "longitude": -66.895 }
+  ]
+}

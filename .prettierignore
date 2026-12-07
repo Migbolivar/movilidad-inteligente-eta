@@ -1,0 +1,7 @@
+node_modules/
+dist/
+dev-dist/
+package-lock.json
+.aidlc/
+.opencode/
+aidlc/

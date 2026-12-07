@@ -1,0 +1,22 @@
+{
+  "id": "surface-demo-01",
+  "name": "Ruta Superficial Demo 01",
+  "mode": "SURFACE",
+  "direction": "ESTE_OESTE",
+  "color": "#c66a16",
+  "stops": [
+    { "id": "surface-demo-01-a", "name": "Parada Este", "latitude": 10.496, "longitude": -66.88 },
+    {
+      "id": "surface-demo-01-b",
+      "name": "Parada Central",
+      "latitude": 10.494,
+      "longitude": -66.902
+    },
+    { "id": "surface-demo-01-c", "name": "Parada Oeste", "latitude": 10.492, "longitude": -66.925 }
+  ],
+  "path": [
+    { "latitude": 10.496, "longitude": -66.88 },
+    { "latitude": 10.494, "longitude": -66.902 },
+    { "latitude": 10.492, "longitude": -66.925 }
+  ]
+}
