@@ -20,6 +20,7 @@
     "web-vitals": "^6.2.3"
   },
   "devDependencies": {
+    "nock": "^14.0.17",
     "vitest": "^5.1.2"
   }
 }
