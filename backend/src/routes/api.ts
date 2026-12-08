@@ -15,17 +15,12 @@ export interface ApiPluginOptions {
 
 const MAX_FUTURE_CLOCK_SKEW_MS = 5 * 60_000;
 
-let hmacSecret: string | null = null;
-
 function getHmacSecret(): string {
-  if (!hmacSecret) {
-    const secret = process.env.TELEMETRY_HMAC_SECRET;
-    if (!secret || secret.length < 32) {
-      throw new Error('TELEMETRY_HMAC_SECRET must be set and at least 32 characters long');
-    }
-    hmacSecret = secret;
+  const secret = process.env.TELEMETRY_HMAC_SECRET;
+  if (!secret || secret.length < 32) {
+    throw new Error('TELEMETRY_HMAC_SECRET must be set and at least 32 characters long');
   }
-  return hmacSecret;
+  return secret;
 }
 
 function computeHmac(payload: string): string {
@@ -116,11 +111,31 @@ export const apiPlugin: FastifyPluginAsync<ApiPluginOptions> = async (app, optio
     },
   );
 
-  app.post('/api/telemetry', { schema: telemetrySchema }, async (request, reply) => {
+  app.post('/api/telemetry', {
+    schema: telemetrySchema,
+    config: {
+      rateLimit: {
+        max: 10,
+        timeWindow: '1 minute',
+      },
+    },
+  }, async (request, reply) => {
     const signature = request.headers['x-signature'];
     if (!signature || typeof signature !== 'string' || !validateHmacSignature(JSON.stringify(request.body), signature)) {
       request.log.warn({ security: true, reason: 'hmac-invalid', ip: request.ip }, 'Telemetry rejected: invalid HMAC signature');
       return reply.code(401).send({ error: 'unauthorized', reason: 'invalid-hmac' });
+    }
+
+    // Validate simulator auth token (in addition to HMAC)
+    const simulatorToken = request.headers['x-simulator-token'];
+    const expectedToken = process.env.SIMULATOR_AUTH_TOKEN;
+    if (!expectedToken || expectedToken.length < 32) {
+      request.log.error({ security: true, reason: 'config-error' }, 'SIMULATOR_AUTH_TOKEN not configured or too short');
+      return reply.code(500).send({ error: 'server-configuration-error' });
+    }
+    if (!simulatorToken || typeof simulatorToken !== 'string' || simulatorToken !== expectedToken) {
+      request.log.warn({ security: true, reason: 'simulator-auth-invalid', ip: request.ip }, 'Telemetry rejected: invalid simulator token');
+      return reply.code(401).send({ error: 'unauthorized', reason: 'invalid-simulator-token' });
     }
 
     const batch = request.body as TelemetryBatch;
@@ -160,7 +175,15 @@ export const apiPlugin: FastifyPluginAsync<ApiPluginOptions> = async (app, optio
 
   app.get<{
     Querystring: { latitude: number; longitude: number; mode?: TransportMode; routeId?: string };
-  }>('/api/nearest-stop', { schema: nearestStopQuerySchema }, async (request, reply) => {
+  }>('/api/nearest-stop', {
+    schema: nearestStopQuerySchema,
+    config: {
+      rateLimit: {
+        max: 30,
+        timeWindow: '1 minute',
+      },
+    },
+  }, async (request, reply) => {
     const { latitude, longitude, mode, routeId } = request.query;
     const point = { latitude, longitude };
 
@@ -243,5 +266,73 @@ export const apiPlugin: FastifyPluginAsync<ApiPluginOptions> = async (app, optio
       distanceKm: best.distanceKm,
       etas,
     };
+  });
+
+  // Security logging hook for API endpoints
+  app.addHook('onResponse', async (request, reply) => {
+    const isApiRoute = request.url.startsWith('/api/');
+    const isWsRoute = request.url === '/ws';
+    const statusCode = reply.statusCode;
+
+    // Log 404s on API endpoints
+    if (isApiRoute && statusCode === 404) {
+      request.log.warn({
+        security: true,
+        reason: 'not-found',
+        ip: request.ip,
+        method: request.method,
+        url: request.url,
+        userAgent: request.headers['user-agent'],
+      }, 'API endpoint not found');
+    }
+
+    // Log 5xx errors on API endpoints
+    if (isApiRoute && statusCode >= 500) {
+      request.log.error({
+        security: true,
+        reason: 'server-error',
+        ip: request.ip,
+        method: request.method,
+        url: request.url,
+        statusCode,
+        userAgent: request.headers['user-agent'],
+      }, 'API server error');
+    }
+
+    // Log rate limited responses
+    if (isApiRoute && statusCode === 429) {
+      request.log.warn({
+        security: true,
+        reason: 'rate-limited',
+        ip: request.ip,
+        method: request.method,
+        url: request.url,
+        userAgent: request.headers['user-agent'],
+      }, 'API rate limit exceeded');
+    }
+
+    // Log unauthorized (401) on telemetry endpoint
+    if (request.url === '/api/telemetry' && statusCode === 401) {
+      request.log.warn({
+        security: true,
+        reason: 'unauthorized',
+        ip: request.ip,
+        method: request.method,
+        url: request.url,
+        userAgent: request.headers['user-agent'],
+      }, 'Telemetry unauthorized access attempt');
+    }
+
+    // Log WS connection rejections (handled in ws.ts, but we can log here if needed)
+    if (isWsRoute && statusCode !== 101 && statusCode !== 200) {
+      request.log.warn({
+        security: true,
+        reason: 'ws-rejected',
+        ip: request.ip,
+        url: request.url,
+        statusCode,
+        userAgent: request.headers['user-agent'],
+      }, 'WebSocket connection rejected');
+    }
   });
 };

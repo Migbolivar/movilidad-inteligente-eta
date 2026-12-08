@@ -1,7 +1,24 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, resolve, relative, isAbsolute } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Coordinates, RouteDefinition, VehiclePosition } from './types.js';
+
+/** Allowlisted base directories for route data. */
+const ALLOWED_ROUTES_BASE_DIRS = [
+  resolve(process.cwd(), 'data'),
+  resolve(process.cwd(), '..', 'data'),
+  resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'data'),
+  resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..', 'data'),
+].map((dir) => resolve(dir)); // normalize
+
+/** Validates that a path is within allowed base directories (prevents path traversal). */
+function isPathAllowed(targetPath: string): boolean {
+  const resolvedTarget = resolve(targetPath);
+  return ALLOWED_ROUTES_BASE_DIRS.some((baseDir) => {
+    const rel = relative(baseDir, resolvedTarget);
+    return !rel.startsWith('..') && !isAbsolute(rel);
+  });
+}
 
 /** Resolves the directory that holds route definition files. */
 export function resolveRoutesDir(): string {
@@ -13,6 +30,18 @@ export function resolveRoutesDir(): string {
     resolve(moduleDir, '..', '..', '..', 'data', 'routes'),
     resolve(moduleDir, '..', '..', '..', '..', 'data', 'routes'),
   ];
+
+  // Validate ROUTES_DIR against allowlist if provided
+  if (process.env.ROUTES_DIR) {
+    const userProvided = resolve(process.env.ROUTES_DIR);
+    if (!isPathAllowed(userProvided)) {
+      throw new Error(
+        `ROUTES_DIR path traversal attempt blocked: ${process.env.ROUTES_DIR}. ` +
+        `Allowed base directories: ${ALLOWED_ROUTES_BASE_DIRS.join(', ')}`,
+      );
+    }
+  }
+
   const found = candidates.find((candidate) => existsSync(candidate));
   if (!found) {
     throw new Error(

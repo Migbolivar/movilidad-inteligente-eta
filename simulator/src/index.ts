@@ -24,6 +24,19 @@ if (!hmacSecretRaw || hmacSecretRaw.length < 32) {
 }
 const hmacSecret: string = hmacSecretRaw;
 
+const simulatorAuthTokenRaw = process.env.SIMULATOR_AUTH_TOKEN;
+if (!simulatorAuthTokenRaw || simulatorAuthTokenRaw.length < 32) {
+  console.error(
+    JSON.stringify({
+      status: 'fatal',
+      service: 'gps-simulator',
+      message: 'SIMULATOR_AUTH_TOKEN must be set and at least 32 characters long',
+    }),
+  );
+  process.exit(1);
+}
+const simulatorAuthToken: string = simulatorAuthTokenRaw;
+
 function signPayload(payload: string): string {
   return `sha256=${createHmac('sha256', hmacSecret).update(payload).digest('hex')}`;
 }
@@ -63,6 +76,7 @@ async function emit(): Promise<void> {
       headers: {
         'content-type': 'application/json',
         'x-signature': signature,
+        'x-simulator-token': simulatorAuthToken,
         traceparent: createTraceparent(),
       },
       body: payload,

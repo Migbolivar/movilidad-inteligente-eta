@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-const BASE_URL = 'https://glittery-speculoos-1d43bd.netlify.app';
+const BASE_URL = process.env.E2E_BASE_URL ?? 'https://glittery-speculoos-1d43bd.netlify.app';
 
 test.describe('PWA E2E Tests', () => {
   test('PWA manifest is accessible and valid', async ({ page }) => {

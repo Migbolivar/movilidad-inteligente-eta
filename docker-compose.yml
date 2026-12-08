@@ -8,28 +8,51 @@ services:
       PORT: 3001
       LOG_LEVEL: ${LOG_LEVEL:-info}
       CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:5173}
+      TELEMETRY_HMAC_SECRET: ${TELEMETRY_HMAC_SECRET:-local-dev-hmac-secret-32-chars-minimum!!}
     ports:
       - '3001:3001'
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3001/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
 
   simulator:
     build:
       context: .
       dockerfile: Dockerfile.simulator
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
     environment:
       BACKEND_URL: http://backend:3001
       EMIT_INTERVAL_MS: ${EMIT_INTERVAL_MS:-4000}
+      TELEMETRY_HMAC_SECRET: ${TELEMETRY_HMAC_SECRET:-local-dev-hmac-secret-32-chars-minimum!!}
+      SIMULATOR_AUTH_TOKEN: ${SIMULATOR_AUTH_TOKEN:-local-dev-simulator-token-32-chars-minimum!!}
+    healthcheck:
+      test: ["CMD", "node", "-e", "console.log('simulator running')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
 
   frontend:
     build:
       context: .
       dockerfile: Dockerfile.frontend
+      args:
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:3001}
+        VITE_WS_URL: ${VITE_WS_URL:-ws://localhost:3001/ws}
+        VITE_DEMO_MODE: ${VITE_DEMO_MODE:-false}
     depends_on:
-      - backend
-    environment:
-      VITE_API_URL: ${VITE_API_URL:-http://localhost:3001}
-      VITE_WS_URL: ${VITE_WS_URL:-ws://localhost:3001/ws}
-      VITE_DEMO_MODE: ${VITE_DEMO_MODE:-false}
+      backend:
+        condition: service_healthy
     ports:
-      - '5173:5173'
+      - '5173:80'
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:80/"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s

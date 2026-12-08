@@ -1,16 +1,33 @@
 import assert from 'node:assert/strict';
+import { createHmac } from 'node:crypto';
 import { test } from 'node:test';
 import { buildApp } from '../src/app.js';
 import { RouteCatalog } from '../src/services/route-catalog.js';
 import { DEFAULT_ETA_CONFIG } from '../src/services/eta.js';
 import { METRO_ROUTE, SURFACE_ROUTE, positionAt } from './fixtures.js';
 
+const TEST_HMAC_SECRET = 'test-hmac-secret-key-at-least-32-chars-long';
+const TEST_SIMULATOR_TOKEN = 'test-simulator-auth-token-at-least-32-chars-long';
+
+function signPayload(payload: string): string {
+  return `sha256=${createHmac('sha256', TEST_HMAC_SECRET).update(payload).digest('hex')}`;
+}
+
 async function buildTestApp() {
+  process.env.TELEMETRY_HMAC_SECRET = TEST_HMAC_SECRET;
+  process.env.SIMULATOR_AUTH_TOKEN = TEST_SIMULATOR_TOKEN;
   const app = await buildApp({
     catalog: new RouteCatalog([SURFACE_ROUTE, METRO_ROUTE]),
     logLevel: 'silent',
   });
   return app;
+}
+
+function telemetryHeaders(payload: string) {
+  return {
+    'x-signature': signPayload(payload),
+    'x-simulator-token': TEST_SIMULATOR_TOKEN,
+  };
 }
 
 test('GET /api/routes lists the catalog with metrics-ready routes', async (t) => {
@@ -50,11 +67,13 @@ test('POST /api/telemetry accepts valid batches and updates the vehicle list', a
       positionAt('surface-u2', SURFACE_ROUTE.id, { latitude: 10.5, longitude: -66.893 }, 18),
     ],
   };
+  const payload = JSON.stringify(batch);
 
   const posted = await app.inject({
     method: 'POST',
     url: '/api/telemetry',
     payload: batch,
+    headers: telemetryHeaders(payload),
   });
 
   assert.equal(posted.statusCode, 200);
@@ -81,35 +100,89 @@ test('POST /api/telemetry rejects invalid payloads', async (t) => {
   const app = await buildTestApp();
   t.after(() => app.close());
 
+  const emptyPayload = JSON.stringify({ positions: [] });
   const empty = await app.inject({
     method: 'POST',
     url: '/api/telemetry',
     payload: { positions: [] },
+    headers: telemetryHeaders(emptyPayload),
   });
   assert.equal(empty.statusCode, 400);
 
+  const badCoordinatePayload = JSON.stringify({
+    positions: [positionAt('u1', SURFACE_ROUTE.id, { latitude: 999, longitude: -66.9 })],
+  });
   const badCoordinate = await app.inject({
     method: 'POST',
     url: '/api/telemetry',
     payload: {
       positions: [positionAt('u1', SURFACE_ROUTE.id, { latitude: 999, longitude: -66.9 })],
     },
+    headers: telemetryHeaders(badCoordinatePayload),
   });
   assert.equal(badCoordinate.statusCode, 400);
 
+  const unknownRoutePayload = JSON.stringify({
+    positions: [positionAt('u1', 'ghost-route', { latitude: 10.5, longitude: -66.9 })],
+  });
   const unknownRoute = await app.inject({
     method: 'POST',
     url: '/api/telemetry',
     payload: { positions: [positionAt('u1', 'ghost-route', { latitude: 10.5, longitude: -66.9 })] },
+    headers: telemetryHeaders(unknownRoutePayload),
   });
   assert.equal(unknownRoute.statusCode, 200);
   assert.equal(unknownRoute.json().accepted, 0);
   assert.equal(unknownRoute.json().rejected, 1);
 });
 
+test('POST /api/telemetry rejects requests without HMAC signature', async (t) => {
+  const app = await buildTestApp();
+  t.after(() => app.close());
+
+  const batch = {
+    positions: [positionAt('surface-u1', SURFACE_ROUTE.id, { latitude: 10.5, longitude: -66.885 }, 22)],
+  };
+  const payload = JSON.stringify(batch);
+
+  const noSignature = await app.inject({
+    method: 'POST',
+    url: '/api/telemetry',
+    payload: batch,
+  });
+  assert.equal(noSignature.statusCode, 401);
+  assert.equal(noSignature.json().error, 'unauthorized');
+  assert.equal(noSignature.json().reason, 'invalid-hmac');
+
+  const invalidSignature = await app.inject({
+    method: 'POST',
+    url: '/api/telemetry',
+    payload: batch,
+    headers: { 'x-signature': 'sha256=invalid-signature', 'x-simulator-token': TEST_SIMULATOR_TOKEN },
+  });
+  assert.equal(invalidSignature.statusCode, 401);
+  assert.equal(invalidSignature.json().error, 'unauthorized');
+  assert.equal(invalidSignature.json().reason, 'invalid-hmac');
+
+  const validSignature = await app.inject({
+    method: 'POST',
+    url: '/api/telemetry',
+    payload: batch,
+    headers: telemetryHeaders(payload),
+  });
+  assert.equal(validSignature.statusCode, 200);
+  assert.equal(validSignature.json().accepted, 1);
+});
+
 test('GET /api/nearest-stop returns the closest stop with ETAs', async (t) => {
   const app = await buildTestApp();
   t.after(() => app.close());
+
+  const payload1 = JSON.stringify({
+    positions: [
+      positionAt('surface-u1', SURFACE_ROUTE.id, { latitude: 10.5, longitude: -66.883 }, 24),
+    ],
+  });
 
   await app.inject({
     method: 'POST',
@@ -119,6 +192,7 @@ test('GET /api/nearest-stop returns the closest stop with ETAs', async (t) => {
         positionAt('surface-u1', SURFACE_ROUTE.id, { latitude: 10.5, longitude: -66.883 }, 24),
       ],
     },
+    headers: telemetryHeaders(payload1),
   });
 
   const response = await app.inject({
@@ -183,16 +257,20 @@ test('Nearest-stop ETAs cover the next vehicles on the stop route only', async (
   const app = await buildTestApp();
   t.after(() => app.close());
 
+  const batch = {
+    positions: [
+      positionAt('surface-u1', SURFACE_ROUTE.id, { latitude: 10.5, longitude: -66.883 }, 20),
+      positionAt('surface-u2', SURFACE_ROUTE.id, { latitude: 10.5, longitude: -66.887 }, 20),
+      positionAt('metro-u1', METRO_ROUTE.id, { latitude: 10.508, longitude: -66.9 }, 30),
+    ],
+  };
+  const payload = JSON.stringify(batch);
+
   await app.inject({
     method: 'POST',
     url: '/api/telemetry',
-    payload: {
-      positions: [
-        positionAt('surface-u1', SURFACE_ROUTE.id, { latitude: 10.5, longitude: -66.883 }, 20),
-        positionAt('surface-u2', SURFACE_ROUTE.id, { latitude: 10.5, longitude: -66.887 }, 20),
-        positionAt('metro-u1', METRO_ROUTE.id, { latitude: 10.508, longitude: -66.9 }, 30),
-      ],
-    },
+    payload: batch,
+    headers: telemetryHeaders(payload),
   });
 
   const response = await app.inject({

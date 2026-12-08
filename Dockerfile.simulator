@@ -2,21 +2,30 @@
 FROM node:22-alpine AS builder
 WORKDIR /app
 
-COPY simulator/package*.json ./
+COPY package*.json ./
+COPY types/package*.json ./types/
+COPY frontend/package*.json ./frontend/
+COPY backend/package*.json ./backend/
+COPY simulator/package*.json ./simulator/
 RUN npm ci
 
-COPY simulator/ ./
-RUN npm run build
+COPY tsconfig.base.json ./
+COPY simulator/ ./simulator/
+RUN npm run build --workspace simulator
 
 FROM node:22-alpine AS runner
 WORKDIR /app
 
 RUN apk add --no-cache dumb-init
 
-COPY simulator/package*.json ./
-RUN npm ci --omit=dev
+COPY package*.json ./
+COPY types/package*.json ./types/
+COPY frontend/package*.json ./frontend/
+COPY backend/package*.json ./backend/
+COPY simulator/package*.json ./simulator/
+RUN npm ci --omit=dev --ignore-scripts
 
-COPY --from=builder /app/dist ./dist
+COPY --from=builder /app/simulator/dist ./simulator/dist
 
 RUN addgroup -g 1001 -S nodejs && \
     adduser -S nodejs -u 1001 -G nodejs
@@ -24,5 +33,6 @@ USER nodejs
 
 ENV NODE_ENV=production
 
+WORKDIR /app/simulator
 ENTRYPOINT ["dumb-init", "--"]
 CMD ["node", "dist/index.js"]

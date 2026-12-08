@@ -4,6 +4,7 @@ WORKDIR /app
 
 # Install dependencies (including dev for build)
 COPY package*.json ./
+COPY types/package*.json ./types/
 COPY frontend/package*.json ./frontend/
 COPY backend/package*.json ./backend/
 COPY simulator/package*.json ./simulator/
@@ -11,7 +12,13 @@ RUN npm ci
 
 # Copy source and build
 COPY . .
-RUN npm run build --workspace frontend
+ARG VITE_API_URL=http://localhost:3001
+ARG VITE_WS_URL=ws://localhost:3001/ws
+ARG VITE_DEMO_MODE=false
+ENV VITE_API_URL=$VITE_API_URL
+ENV VITE_WS_URL=$VITE_WS_URL
+ENV VITE_DEMO_MODE=$VITE_DEMO_MODE
+RUN npm run build -w @movilidad-eta/types && npm run build --workspace frontend
 
 # Production stage - serve with nginx
 FROM nginx:alpine AS runner
