@@ -1,4 +1,5 @@
 import { config } from './config';
+import { traceHeaders } from './trace';
 import type { RouteDefinition, VehiclePosition } from './types';
 
 export class ApiUnavailableError extends Error {
@@ -13,7 +14,11 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   try {
     response = await fetch(`${config.apiBaseUrl}${path}`, {
       ...init,
-      headers: { accept: 'application/json', ...(init?.headers ?? {}) },
+      headers: {
+        accept: 'application/json',
+        ...traceHeaders(),
+        ...(init?.headers ?? {}),
+      },
     });
   } catch (error) {
     throw new ApiUnavailableError(error instanceof Error ? error.message : 'network error');
