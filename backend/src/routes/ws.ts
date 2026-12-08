@@ -1,5 +1,5 @@
 import type { WebSocket } from '@fastify/websocket';
-import type { VehiclePosition } from '../models/transport.js';
+import type { VehiclePosition } from '@movilidad-eta/types';
 
 export type BroadcastMessage =
   | { type: 'snapshot'; vehicles: VehiclePosition[]; serverTime: string }

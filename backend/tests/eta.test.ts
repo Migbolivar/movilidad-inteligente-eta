@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DEFAULT_ETA_CONFIG, estimateEtas } from '../src/services/eta.js';
 import { buildPathMetrics } from '../src/services/geo.js';
-import type { TrackedVehicle, VehiclePosition } from '../src/models/transport.js';
+import type { TrackedVehicle, VehiclePosition } from '@movilidad-eta/types';
 import { SURFACE_ROUTE, positionAt } from './fixtures.js';
 
 const metrics = buildPathMetrics(SURFACE_ROUTE.path);

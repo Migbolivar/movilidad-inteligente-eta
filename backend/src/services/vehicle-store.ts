@@ -1,4 +1,4 @@
-import type { RouteProgress, TrackedVehicle, VehiclePosition } from '../models/transport.js';
+import type { RouteProgress, TrackedVehicle, VehiclePosition } from '@movilidad-eta/types';
 
 /** Telemetry older than this is flagged as stale for the UI. */
 export const STALE_AFTER_MS = 45_000;

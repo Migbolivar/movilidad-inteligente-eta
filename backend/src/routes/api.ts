@@ -1,5 +1,6 @@
 import type { FastifyPluginAsync } from 'fastify';
-import type { TelemetryBatch, TransportMode, VehiclePosition } from '../models/transport.js';
+import { createHmac, timingSafeEqual } from 'node:crypto';
+import type { TelemetryBatch, TransportMode, VehiclePosition } from '@movilidad-eta/types';
 import { DEFAULT_ETA_CONFIG, estimateEtas } from '../services/eta.js';
 import { distanceAlongPathTo, haversineKm } from '../services/geo.js';
 import type { RouteCatalog } from '../services/route-catalog.js';
@@ -13,6 +14,31 @@ export interface ApiPluginOptions {
 }
 
 const MAX_FUTURE_CLOCK_SKEW_MS = 5 * 60_000;
+
+let hmacSecret: string | null = null;
+
+function getHmacSecret(): string {
+  if (!hmacSecret) {
+    const secret = process.env.TELEMETRY_HMAC_SECRET;
+    if (!secret || secret.length < 32) {
+      throw new Error('TELEMETRY_HMAC_SECRET must be set and at least 32 characters long');
+    }
+    hmacSecret = secret;
+  }
+  return hmacSecret;
+}
+
+function computeHmac(payload: string): string {
+  return createHmac('sha256', getHmacSecret()).update(payload).digest('hex');
+}
+
+function validateHmacSignature(payload: string, signature: string): boolean {
+  const expected = `sha256=${computeHmac(payload)}`;
+  if (expected.length !== signature.length) {
+    return false;
+  }
+  return timingSafeEqual(Buffer.from(expected), Buffer.from(signature));
+}
 
 const positionSchema = {
   type: 'object',
@@ -91,6 +117,12 @@ export const apiPlugin: FastifyPluginAsync<ApiPluginOptions> = async (app, optio
   );
 
   app.post('/api/telemetry', { schema: telemetrySchema }, async (request, reply) => {
+    const signature = request.headers['x-signature'];
+    if (!signature || typeof signature !== 'string' || !validateHmacSignature(JSON.stringify(request.body), signature)) {
+      request.log.warn({ security: true, reason: 'hmac-invalid', ip: request.ip }, 'Telemetry rejected: invalid HMAC signature');
+      return reply.code(401).send({ error: 'unauthorized', reason: 'invalid-hmac' });
+    }
+
     const batch = request.body as TelemetryBatch;
     const now = Date.now();
     const accepted: VehiclePosition[] = [];

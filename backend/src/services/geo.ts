@@ -1,4 +1,4 @@
-import type { Coordinates, RouteProgress } from '../models/transport.js';
+import type { Coordinates, RouteProgress } from '@movilidad-eta/types';
 
 const EARTH_RADIUS_KM = 6371;
 

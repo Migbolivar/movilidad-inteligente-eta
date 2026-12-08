@@ -3,8 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "PWA para visualizar transporte público y estimar tiempos de llegada mediante telemetría simulada.",
+  "description": "PWA para visualizar transporte p\u00fablico y estimar tiempos de llegada mediante telemetr\u00eda simulada.",
   "workspaces": [
+    "types",
     "frontend",
     "backend",
     "simulator"
@@ -14,10 +15,10 @@
     "dev:frontend": "npm run dev --workspace frontend",
     "dev:backend": "npm run dev --workspace backend",
     "dev:simulator": "npm run dev --workspace simulator",
-    "build": "npm run build --workspaces --if-present",
+    "build": "npm run build -w @movilidad-eta/types && npm run build -w @movilidad-eta/frontend && npm run build -w @movilidad-eta/backend && npm run build -w @movilidad-eta/simulator",
     "lint": "npm run lint --workspaces --if-present",
-    "typecheck": "npm run typecheck --workspaces --if-present",
-    "test": "npm test --workspaces --if-present",
+    "typecheck": "npm run build -w @movilidad-eta/types && npm run typecheck --workspaces --if-present",
+    "test": "npm run build -w @movilidad-eta/types && npm run test --workspaces --if-present",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },

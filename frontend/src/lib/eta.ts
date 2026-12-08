@@ -135,6 +135,10 @@ export function estimateStopEtas(
     const travelMinutes = (remainingKm / effectiveSpeed) * 60;
     etas.push({
       vehicleId: position.vehicleId,
+      routeId: route.id,
+      routeName: route.name,
+      mode: route.mode,
+      color: route.color,
       distanceRemainingKm: remainingKm,
       speedKmh: effectiveSpeed,
       etaMinutes: stale

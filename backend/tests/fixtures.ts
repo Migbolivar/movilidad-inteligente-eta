@@ -1,4 +1,4 @@
-import type { Coordinates, RouteDefinition, VehiclePosition } from '../src/models/transport.js';
+import type { Coordinates, RouteDefinition, VehiclePosition } from '@movilidad-eta/types';
 
 /**
  * Straight east-west surface route at latitude 10.5. Each 0.01 degrees of

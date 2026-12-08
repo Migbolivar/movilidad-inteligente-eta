@@ -3,7 +3,7 @@ import type {
   TrackedVehicle,
   TransportMode,
   VehicleEta,
-} from '../models/transport.js';
+} from '@movilidad-eta/types';
 import { distanceAlongPathTo, type PathMetrics } from './geo.js';
 
 export interface EtaConfig {

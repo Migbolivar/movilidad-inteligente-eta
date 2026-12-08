@@ -1,53 +1,19 @@
 /**
- * Shapes exchanged with the backend API (mirrors
- * backend/src/models/transport.ts). Duplicated on purpose: the PWA must keep
- * working in demo mode with no backend deployed.
+ * Shared transport shapes come from @movilidad-eta/types (single source of
+ * truth with the backend). Frontend-only UI types live here.
  */
-export type TransportMode = 'METRO' | 'SURFACE';
+export type {
+  Coordinates,
+  RouteDefinition,
+  RouteDirection,
+  Stop,
+  StopWithRoute,
+  TransportMode,
+  VehicleEta,
+  VehiclePosition,
+} from '@movilidad-eta/types';
 
-export interface Coordinates {
-  latitude: number;
-  longitude: number;
-}
-
-export interface Stop {
-  id: string;
-  name: string;
-  latitude: number;
-  longitude: number;
-}
-
-export interface RouteDefinition {
-  id: string;
-  name: string;
-  mode: TransportMode;
-  direction: string;
-  color: string;
-  stops: Stop[];
-  path: Coordinates[];
-}
-
-export interface VehiclePosition extends Coordinates {
-  vehicleId: string;
-  routeId: string;
-  speedKmh: number;
-  recordedAt: string;
-}
-
-export interface StopWithRoute extends Stop {
-  routeId: string;
-  routeName: string;
-}
-
-export interface VehicleEta {
-  vehicleId: string;
-  distanceRemainingKm: number;
-  speedKmh: number;
-  etaMinutes: number | null;
-  intermediateStops: number;
-  lastSeenAt: string;
-  stale: boolean;
-}
+import type { RouteDefinition, StopWithRoute } from '@movilidad-eta/types';
 
 export interface FocusedStop {
   stop: StopWithRoute;

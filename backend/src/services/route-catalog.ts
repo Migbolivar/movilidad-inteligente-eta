@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { RouteDefinition } from '../models/transport.js';
+import type { RouteDefinition } from '@movilidad-eta/types';
 import { buildPathMetrics, type PathMetrics } from './geo.js';
 
 /** Resolves the directory that holds route definition files. */

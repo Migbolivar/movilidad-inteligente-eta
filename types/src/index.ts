@@ -65,3 +65,9 @@ export interface StopEta {
 export interface TelemetryBatch {
   positions: VehiclePosition[];
 }
+
+/** Stop enriched with its parent route identity (used by frontend ETA views). */
+export interface StopWithRoute extends Stop {
+  routeId: string;
+  routeName: string;
+}
