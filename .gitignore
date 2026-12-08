@@ -48,3 +48,8 @@ dev-dist/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Test coverage
+frontend/coverage/
+backend/coverage/
+coverage/
