@@ -2,7 +2,7 @@ services:
   backend:
     build:
       context: .
-      dockerfile: backend/Dockerfile
+      dockerfile: Dockerfile.backend
     environment:
       HOST: 0.0.0.0
       PORT: 3001
@@ -14,7 +14,7 @@ services:
   simulator:
     build:
       context: .
-      dockerfile: simulator/Dockerfile
+      dockerfile: Dockerfile.simulator
     depends_on:
       - backend
     environment:
@@ -24,7 +24,7 @@ services:
   frontend:
     build:
       context: .
-      dockerfile: frontend/Dockerfile
+      dockerfile: Dockerfile.frontend
     depends_on:
       - backend
     environment:

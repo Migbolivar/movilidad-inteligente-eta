@@ -1,0 +1,41 @@
+redirectsOrigin = "config"
+plugins = []
+headers = []
+
+[functions]
+
+[functions."*"]
+
+[build]
+publish = "/mnt/c/Users/Usuario/Hackathon/P4IA/frontend/dist"
+publishOrigin = "config"
+commandOrigin = "config"
+command = "npm ci --ignore-scripts && npm run build --workspace frontend"
+site_id = "bf9932f4-78d1-41f0-8556-cdb613d01445"
+
+[build.environment]
+NODE_VERSION = "22"
+
+[build.processing]
+
+[build.processing.css]
+
+[build.processing.html]
+
+[build.processing.images]
+
+[build.processing.js]
+
+[build.services]
+
+[[redirects]]
+from = "/*"
+to = "/index.html"
+status = 200.0
+force = false
+
+[redirects.query]
+
+[redirects.conditions]
+
+[redirects.headers]
