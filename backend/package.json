@@ -9,7 +9,7 @@
     "start": "node dist/index.js",
     "lint": "eslint src tests --max-warnings=0",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "tsx --test --import ./tests/setup.ts tests/*.test.ts"
+    "test": "node --import tsx --test --experimental-test-coverage --test-coverage-lines=85 --test-coverage-branches=70 --test-coverage-functions=85 --import ./tests/setup.ts tests/*.test.ts"
   },
   "dependencies": {
     "@fastify/cors": "^11.4.3",

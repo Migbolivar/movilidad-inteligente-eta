@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "lint": "eslint src --max-warnings=0",
     "typecheck": "tsc -b --pretty false",
-    "test": "vitest run"
+    "test": "vitest run --coverage",
+    "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
     "@movilidad-eta/types": "0.1.0",
@@ -20,7 +21,8 @@
     "web-vitals": "^6.2.3"
   },
   "devDependencies": {
-    "nock": "^14.0.17",
+    "@vitest/coverage-v8": "^5.1.2",
+    "nock": "^14.0.0",
     "vitest": "^5.1.2"
   }
 }
