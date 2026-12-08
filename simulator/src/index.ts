@@ -1,10 +1,32 @@
+import { createHmac, randomBytes } from 'node:crypto';
 import { RoutePlayer, loadRouteDefinitions, resolveRoutesDir } from './route-player.js';
+
+function createTraceparent(): string {
+  return `00-${randomBytes(16).toString('hex')}-${randomBytes(8).toString('hex')}-01`;
+}
 
 const backendUrl = (process.env.BACKEND_URL ?? 'http://localhost:3001').replace(/\/+$/, '');
 const rawInterval = Number(process.env.EMIT_INTERVAL_MS ?? 4000);
 const intervalMs = Number.isFinite(rawInterval)
   ? Math.min(60_000, Math.max(1000, rawInterval))
   : 4000;
+
+const hmacSecretRaw = process.env.TELEMETRY_HMAC_SECRET;
+if (!hmacSecretRaw || hmacSecretRaw.length < 32) {
+  console.error(
+    JSON.stringify({
+      status: 'fatal',
+      service: 'gps-simulator',
+      message: 'TELEMETRY_HMAC_SECRET must be set and at least 32 characters long',
+    }),
+  );
+  process.exit(1);
+}
+const hmacSecret: string = hmacSecretRaw;
+
+function signPayload(payload: string): string {
+  return `sha256=${createHmac('sha256', hmacSecret).update(payload).digest('hex')}`;
+}
 
 let players: RoutePlayer[];
 try {
@@ -32,12 +54,18 @@ async function emit(): Promise<void> {
     player.tick(intervalMs / 1000);
   }
   const positions = players.flatMap((player) => player.currentPositions(new Date()));
+  const payload = JSON.stringify({ positions });
+  const signature = signPayload(payload);
 
   try {
     const response = await fetch(`${backendUrl}/api/telemetry`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ positions }),
+      headers: {
+        'content-type': 'application/json',
+        'x-signature': signature,
+        traceparent: createTraceparent(),
+      },
+      body: payload,
       signal: AbortSignal.timeout(5000),
     });
     if (!response.ok) {
