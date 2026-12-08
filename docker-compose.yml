@@ -7,6 +7,7 @@ services:
       HOST: 0.0.0.0
       PORT: 3001
       LOG_LEVEL: ${LOG_LEVEL:-info}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:5173}
     ports:
       - '3001:3001'
 
@@ -18,7 +19,7 @@ services:
       - backend
     environment:
       BACKEND_URL: http://backend:3001
-      EMIT_INTERVAL_MS: ${EMIT_INTERVAL_MS:-5000}
+      EMIT_INTERVAL_MS: ${EMIT_INTERVAL_MS:-4000}
 
   frontend:
     build:
@@ -29,5 +30,6 @@ services:
     environment:
       VITE_API_URL: ${VITE_API_URL:-http://localhost:3001}
       VITE_WS_URL: ${VITE_WS_URL:-ws://localhost:3001/ws}
+      VITE_DEMO_MODE: ${VITE_DEMO_MODE:-false}
     ports:
       - '5173:5173'

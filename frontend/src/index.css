@@ -68,8 +68,7 @@ a {
   padding: 3.5rem 0 2rem;
 }
 .eyebrow,
-.panel-kicker,
-.map-label {
+.panel-kicker {
   margin: 0 0 0.75rem;
   color: #0f766e;
   font-size: 0.75rem;
@@ -95,75 +94,125 @@ h1 {
   grid-template-columns: minmax(0, 1.65fr) minmax(280px, 0.75fr);
   gap: 1rem;
 }
-.map-placeholder {
-  position: relative;
-  min-height: 390px;
+.map-card {
   overflow: hidden;
   border: 1px solid #cbdad6;
   border-radius: 0.75rem;
-  background: #e6eeeb;
+  background: #fff;
 }
-.map-grid {
-  position: absolute;
-  inset: 0;
-  opacity: 0.75;
-  background-image:
-    linear-gradient(#cad8d4 1px, transparent 1px),
-    linear-gradient(90deg, #cad8d4 1px, transparent 1px);
-  background-size: 42px 42px;
+.map-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid #e0e8e5;
 }
-.route-line {
-  position: absolute;
-  top: 47%;
-  left: 12%;
-  width: 76%;
-  height: 5px;
+.toolbar-button {
+  padding: 0.4375rem 0.875rem;
+  border: 1px solid #cbdad6;
+  border-radius: 999px;
+  color: #22504a;
+  background: #fff;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.toolbar-button:hover {
+  border-color: #0f766e;
+  color: #0f766e;
+}
+.toolbar-button.active {
+  border-color: #0f766e;
+  color: #fff;
   background: #0f766e;
-  transform: rotate(-12deg);
-  transform-origin: center;
 }
-.stop {
-  position: absolute;
-  width: 18px;
-  height: 18px;
-  border: 4px solid #fff;
-  border-radius: 50%;
-  background: #0f766e;
-  box-shadow: 0 0 0 1px #0f766e;
-}
-.stop-one {
-  top: 57%;
-  left: 21%;
-}
-.stop-two {
-  top: 44%;
-  left: 49%;
-}
-.stop-three {
-  top: 32%;
-  left: 77%;
-}
-.map-message {
-  position: absolute;
-  right: 1rem;
-  bottom: 1rem;
-  left: 1rem;
-  display: grid;
-  gap: 0.375rem;
-  padding: 1rem;
-  border: 1px solid #d4e0dc;
-  border-radius: 0.5rem;
-  background: rgb(255 255 255 / 94%);
-}
-.map-message strong {
-  font-size: 1rem;
-}
-.map-message > span:last-child {
+.map-hint {
+  margin-left: auto;
   color: #617875;
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
 }
-.map-message .map-label {
+.map-notice {
   margin: 0;
+  padding: 0.5rem 1rem;
+  border-bottom: 1px solid #f3e3c8;
+  color: #8a5a0e;
+  background: #fdf3df;
+  font-size: 0.8125rem;
+}
+.map-canvas {
+  width: 100%;
+  height: 460px;
+}
+.leaflet-container {
+  font: inherit;
+}
+.stop-pulse {
+  animation: stop-pulse 1.6s ease-in-out infinite;
+}
+@keyframes stop-pulse {
+  0%,
+  100% {
+    stroke-width: 3;
+  }
+  50% {
+    stroke-width: 7;
+  }
+}
+
+.side-stack {
+  display: grid;
+  gap: 1rem;
+  align-content: start;
+}
+.filters-bar {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid #d4e0dc;
+  border-radius: 0.75rem;
+  background: #fff;
+}
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.375rem 0.75rem;
+  border: 1px solid #cbdad6;
+  border-radius: 999px;
+  color: #3d5651;
+  background: #fff;
+  font-size: 0.8125rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.chip:hover {
+  border-color: #0f766e;
+}
+.chip.active {
+  border-color: #0f766e;
+  color: #fff;
+  background: #0f766e;
+}
+.chip.route-chip.off {
+  opacity: 0.5;
+  text-decoration: line-through;
+}
+.chip-dot {
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 50%;
+}
+.chip-meta {
+  margin-left: auto;
+  color: #617875;
+  font-size: 0.8125rem;
 }
 
 .eta-panel {
@@ -220,6 +269,93 @@ h1 {
   background: #c66a16;
 }
 
+.eta-list {
+  display: grid;
+  gap: 0.625rem;
+  margin: 1.25rem 0;
+}
+.eta-row {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid #e3ebe8;
+  border-radius: 0.625rem;
+}
+.eta-row.stale {
+  opacity: 0.55;
+}
+.eta-route-dot {
+  flex: none;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 50%;
+}
+.eta-main {
+  display: grid;
+  gap: 0.125rem;
+  min-width: 0;
+}
+.eta-vehicle {
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+.eta-distance {
+  color: #617875;
+  font-size: 0.8125rem;
+}
+.eta-minutes {
+  margin-left: auto;
+  color: #172b2a;
+  font-size: 1.375rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.eta-minutes small {
+  margin-left: 0.25rem;
+  color: #617875;
+  font-size: 0.75rem;
+  font-weight: 650;
+}
+.eta-empty {
+  padding: 1rem 0;
+  color: #617875;
+  font-size: 0.9375rem;
+}
+.eta-updated {
+  margin: 0.75rem 0 0;
+  padding-top: 0.75rem;
+  border-top: 1px solid #e0e8e5;
+  color: #617875;
+  font-size: 0.8125rem;
+}
+
+.status-badge--live {
+  border-color: #86c7a1;
+  color: #11694a;
+  background: #e7f6ee;
+}
+.status-badge--polling {
+  border-color: #9ecfd8;
+  color: #0d5a68;
+  background: #e5f4f7;
+}
+.status-badge--demo {
+  border-color: #e8c27a;
+  color: #8a5a0e;
+  background: #fdf3df;
+}
+.status-badge--offline {
+  border-color: #e3a1a1;
+  color: #a02c2c;
+  background: #fdeaea;
+}
+.status-badge--connecting {
+  border-color: #c3d1cd;
+  color: #526b68;
+  background: #eef3f2;
+}
+
 .capabilities {
   display: grid;
   grid-template-columns: 1fr 1.4fr;
@@ -260,8 +396,8 @@ h1 {
   .intro {
     padding-top: 2.5rem;
   }
-  .map-placeholder {
-    min-height: 330px;
+  .map-canvas {
+    height: 340px;
   }
 }
 

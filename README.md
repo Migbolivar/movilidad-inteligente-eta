@@ -1,34 +1,44 @@
 # Movilidad Inteligente ETA
 
-Base de una aplicación web progresiva (PWA) para visualizar transporte público, localizar la parada más cercana y estimar la llegada de las próximas unidades mediante telemetría GPS simulada.
+PWA para visualizar transporte público, localizar la parada más cercana y estimar la llegada de las próximas unidades mediante telemetría GPS simulada.
 
-> **Estado actual:** esqueleto inicial ejecutable. El mapa interactivo, la emisión GPS, la actualización en tiempo real y el cálculo de ETA se desarrollarán en las siguientes etapas de AI-DLC. Las rutas incluidas son ficticias y solo sirven como datos de demostración.
+> **Estado:** MVP funcional en modo demo. El mapa, la simulación GPS, el canal WebSocket y el cálculo de ETA (Haversine + distancia sobre la geometría de la ruta) están implementados y verificados. Las rutas incluidas son ficticias y sirven como datos de demostración.
+
+## Demo en vivo (Netlify)
+
+La PWA se publica en Netlify y funciona sin backend gracias al **modo demo**: la simulación de vehículos corre en el propio navegador.
+
+- Build: `npm ci --ignore-scripts && npm run build --workspace frontend`
+- Publica: `frontend/dist`
+- Variables de entorno del sitio: `VITE_DEMO_MODE=true` (demo), y cuando exista backend en la nube: `VITE_API_URL`, `VITE_WS_URL` con `VITE_DEMO_MODE=false`.
+
+El backend y el simulador son procesos Node de larga duración (WebSocket + emisión periódica), por lo que se despliegan en un servicio distinto a Netlify (Render, Railway o Fly.io). La arquitectura de despliegue está descrita en [`docs/arquitectura.md`](docs/arquitectura.md).
 
 ## Arquitectura
 
-El repositorio usa un monorepo npm con tres componentes:
+Monorepo npm con tres componentes:
 
-- **`frontend/`**: PWA con React, TypeScript, Vite y `vite-plugin-pwa`. Leaflet y OpenStreetMap serán la base del mapa.
-- **`backend/`**: API con Fastify y TypeScript. Actualmente expone `GET /health`; albergará los cálculos geoespaciales y el canal de tiempo real.
-- **`simulator/`**: proceso Node.js que reproducirá una ruta de Metro y una de transporte superficial, con velocidades variables y detenciones.
+- **`frontend/`**: PWA con React, TypeScript, Vite, `vite-plugin-pwa` y Leaflet + OpenStreetMap. Calcula la parada más cercana y el ETA en el cliente a partir del catálogo de rutas y las posiciones recibidas por WebSocket (o simuladas en modo demo), lo que permite actualizaciones sub-segundo sin consultas extra.
+- **`backend/`**: API Fastify + WebSocket. Sirve el catálogo (`GET /api/routes`), recibe telemetría validada (`POST /api/telemetry`), difunde posiciones por `WS /ws` y expone el cálculo autoritativo de parada cercana y ETA (`GET /api/nearest-stop`), verificado con pruebas.
+- **`simulator/`**: proceso Node que reproduce las dos rutas (Metro y superficial) con velocidades variables, detenciones en paradas y retorno en los extremos, publicando posiciones al backend cada pocos segundos.
 
-Los componentes comparten un único `package-lock.json`. No se requiere base de datos para el MVP: las rutas y paradas iniciales viven en JSON. PostGIS queda como una posible evolución, no como una dependencia actual.
+Los datos de rutas viven en `data/routes/*.json` y son la fuente única para backend, simulador y modo demo del frontend. No se requiere base de datos para el MVP.
 
-Consulta [`docs/arquitectura.md`](docs/arquitectura.md) para más detalle.
+Consulta [`docs/arquitectura.md`](docs/arquitectura.md) y [`docs/eta-y-parada-cercana.md`](docs/eta-y-parada-cercana.md) para el detalle técnico.
 
 ## Stack tecnológico
 
-| Área                      | Tecnología                                                |
-| ------------------------- | --------------------------------------------------------- |
-| Lenguaje                  | TypeScript                                                |
-| Frontend                  | React, Vite, Leaflet, React-Leaflet, PWA                  |
-| Backend                   | Node.js, Fastify                                          |
-| Tiempo real (planificado) | WebSocket                                                 |
-| Simulador                 | Node.js                                                   |
-| Geoespacial               | Fórmula de Haversine y seguimiento de progreso sobre ruta |
-| Ejecución                 | npm workspaces, Docker Compose                            |
-| Metodología               | AI-DLC con OpenCode                                       |
-| Verificación              | ESLint, TypeScript, Node Test Runner                      |
+| Área         | Tecnología                                              |
+| ------------ | ------------------------------------------------------- |
+| Lenguaje     | TypeScript                                              |
+| Frontend     | React, Vite, Leaflet, React-Leaflet, PWA, Vitest        |
+| Backend      | Node.js, Fastify, `@fastify/websocket`, `@fastify/cors` |
+| Tiempo real  | WebSocket (`/ws`) con reintentos y respaldo por sondeo  |
+| Simulador    | Node.js con reproducción de ruta, detenciones y retorno |
+| Geoespacial  | Haversine y proyección sobre la geometría de la ruta    |
+| Ejecución    | npm workspaces, Docker Compose, Netlify (PWA)           |
+| Metodología  | AI-DLC con OpenCode                                     |
+| Verificación | ESLint, TypeScript, Node Test Runner, Vitest, Prettier  |
 
 ## Requisitos
 
@@ -49,7 +59,7 @@ Esto inicia los tres procesos:
 - API: <http://localhost:3001>
 - Health check: <http://localhost:3001/health>
 
-El simulador inicia en modo de espera; todavía no publica telemetría.
+El simulador publica telemetría cada 4 s y la PWA muestra el mapa con las unidades moviéndose, la parada más cercana y los ETA actualizándose en tiempo real.
 
 También puedes ejecutar cada componente en una terminal independiente:
 
@@ -78,47 +88,64 @@ npm run build
 npm run format:check
 ```
 
-## Lógica prevista para parada cercana y ETA
+## API
+
+| Método | Ruta                                                    | Descripción                                                     |
+| ------ | ------------------------------------------------------- | --------------------------------------------------------------- |
+| GET    | `/health`                                               | Estado del servicio, rutas cargadas y vehículos activos         |
+| GET    | `/api/routes`                                           | Catálogo de rutas con geometría y paradas                       |
+| GET    | `/api/routes/:routeId`                                  | Una ruta o `404`                                                |
+| GET    | `/api/vehicles?routeId=&mode=`                          | Última posición conocida de las unidades                        |
+| POST   | `/api/telemetry`                                        | Ingesta de posiciones validadas (simulador o fuente GPS real)   |
+| GET    | `/api/nearest-stop?latitude=&longitude=&mode=&routeId=` | Parada más cercana (Haversine) + ETA de las próximas 3 unidades |
+| WS     | `/ws`                                                   | `snapshot` al conectar y `positions` con cada telemetría        |
+
+## Lógica de parada cercana y ETA
 
 1. Se obtiene la ubicación del navegador o un punto manual elegido en el mapa.
-2. Se calcula la distancia de Haversine entre ese punto y cada parada habilitada.
-3. Se selecciona la menor distancia y se consultan las unidades que siguen activas en esa ruta y sentido.
-4. Para cada una de las próximas tres unidades se estima la distancia restante sobre la geometría de la ruta, incluyendo detenciones conocidas.
-5. El ETA combina tiempo de recorrido y tiempo de parada; se recalcula con cada mensaje de telemetría.
+2. Se calcula la distancia de Haversine entre ese punto y cada parada habilitada por los filtros.
+3. Se selecciona la menor distancia (desempate determinista) y se consultan las unidades activas de esa ruta.
+4. Para cada unidad se estima la distancia restante **sobre la geometría de la ruta** (no en línea recta), incluyendo detenciones intermedias.
+5. El ETA combina tiempo de recorrido (velocidad efectiva acotada) y tiempo de parada; se recalcula con cada mensaje de telemetría. Telemetría obsoleta se marca como tal y la más antigua se descarta.
 
-La especificación inicial está en [`docs/eta-y-parada-cercana.md`](docs/eta-y-parada-cercana.md). Estas reglas aún no están implementadas.
+La especificación está en [`docs/eta-y-parada-cercana.md`](docs/eta-y-parada-cercana.md).
 
 ## AI-DLC
 
-El proyecto ya está configurado para AI-DLC con OpenCode. Los archivos `.aidlc/`, `.opencode/`, `aidlc/`, `AGENTS.md` y `opencode.json` forman parte de esa configuración.
+El proyecto está configurado para AI-DLC con OpenCode (`.aidlc/`, `.opencode/`, `aidlc/`, `AGENTS.md`, `opencode.json`).
 
 ```bash
 aidlc doctor
 ```
 
-Para iniciar el siguiente trabajo, abre OpenCode en esta carpeta y usa `/aidlc` seguido de la tarea. AI-DLC propondrá los pasos y solicitará aprobación antes de avanzar.
-
 ## Estructura
 
 ```text
 .
-├── frontend/                 # PWA
-├── backend/                  # API, ETA y tiempo real
-├── simulator/                # Telemetría y rutas demo
-├── docs/                     # Decisiones técnicas
-├── .aidlc/                   # Integración AI-DLC para OpenCode
-├── aidlc/                    # Espacio de trabajo AI-DLC
+├── frontend/                 # PWA (mapa, ETA, filtros, modo demo)
+├── backend/                  # API REST + WebSocket + cálculo geoespacial
+├── simulator/                # Simulador GPS (2 rutas, ida y vuelta)
+├── data/routes/              # Fuente única de rutas demo (JSON)
+├── docs/                     # Arquitectura y especificación ETA
+├── netlify.toml              # Configuración de despliegue de la PWA
 ├── docker-compose.yml
 └── package.json              # Workspaces y scripts comunes
 ```
 
+## Seguridad (alcance demo)
+
+- No hay autenticación en la ingesta de telemetría ni en el canal WS: es una decisión explícita del MVP de demostración y se revisará al conectar fuentes GPS reales.
+- `CORS_ORIGIN` vacío refleja cualquier origen (necesario para la demo pública); configúralo con la lista de orígenes permitidos antes de exponer datos reales.
+- La ubicación del usuario se procesa solo en el navegador y no se envía ni persiste.
+- No se colocan secretos en variables `VITE_*` ni en el repositorio.
+
 ## Alcance para la demo del reto
 
-- [ ] Mapa con rutas, paradas y unidades diferenciadas por modo y sentido.
-- [ ] Ubicación del usuario y selección manual de punto.
-- [ ] Parada más cercana resaltada.
-- [ ] ETA de las próximas 2–3 unidades.
-- [ ] Actualización periódica o en tiempo real.
-- [ ] Simulación de una ruta Metro y una superficial.
-- [ ] Filtros por modo y ruta, y detalle de parada.
+- [x] Mapa con rutas, paradas y unidades diferenciadas por modo y color.
+- [x] Ubicación del usuario y selección manual de punto.
+- [x] Parada más cercana resaltada y explicada.
+- [x] ETA de las próximas 3 unidades, actualizado en tiempo real.
+- [x] Actualización en tiempo real (WebSocket) con respaldo por sondeo.
+- [x] Simulación de una ruta Metro y una superficial (servidor y en cliente).
+- [x] Filtros por modo y ruta, y detalle de parada al tocarla.
 - [ ] Recorrido de demostración y pitch de cinco minutos.
