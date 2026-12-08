@@ -3,6 +3,7 @@
 # deployed separately (Render/Railway/Fly); see docs/arquitectura.md.
 
 [build]
+  site_id = "bf9932f4-78d1-41f0-8556-cdb613d01445"
   command = "npm ci --ignore-scripts && npm run build --workspace frontend"
   publish = "frontend/dist"
 

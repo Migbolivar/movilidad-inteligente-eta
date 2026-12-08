@@ -1,0 +1,47 @@
+# Render Blueprint - Movilidad Inteligente ETA Backend + Simulator
+# Deploy: connect repo -> New -> Blueprint -> select this file
+# Free tier: Web Service (backend) + Background Worker (simulator)
+
+services:
+  # Backend API (Web Service)
+  - type: web
+    name: movilidad-eta-api
+    runtime: node
+    repo: https://github.com/Migbolivar/movilidad-inteligente-eta
+    branch: main
+    rootDir: backend
+    buildCommand: npm ci && npm run build
+    startCommand: node dist/index.js
+    plan: free
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "10000"
+      - key: HOST
+        value: "0.0.0.0"
+      - key: CORS_ORIGIN
+        value: "https://movilidad-eta.app"
+      - key: LOG_LEVEL
+        value: info
+
+  # GPS Simulator (Background Worker)
+  - type: worker
+    name: movilidad-eta-simulator
+    runtime: node
+    repo: https://github.com/Migbolivar/movilidad-inteligente-eta
+    branch: main
+    rootDir: simulator
+    buildCommand: npm ci && npm run build
+    startCommand: node dist/index.js
+    plan: free
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: BACKEND_URL
+        # This will be set after backend deploys, update manually or via Render env var
+        value: "https://movilidad-eta-api.onrender.com"
+      - key: EMIT_INTERVAL_MS
+        value: "4000"
+      - key: LOG_LEVEL
+        value: info
