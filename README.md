@@ -8,6 +8,7 @@ PWA para visualizar transporte público, localizar la parada más cercana y esti
 
 La PWA se publica en Netlify y funciona sin backend gracias al **modo demo**: la simulación de vehículos corre en el propio navegador.
 
+- URL de producción: <https://glittery-speculoos-1d43bd.netlify.app>
 - Build: `npm ci --ignore-scripts && npm run build --workspace frontend`
 - Publica: `frontend/dist`
 - Variables de entorno del sitio: `VITE_DEMO_MODE=true` (demo), y cuando exista backend en la nube: `VITE_API_URL`, `VITE_WS_URL` con `VITE_DEMO_MODE=false`.
